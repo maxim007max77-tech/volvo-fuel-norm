@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Калькулятор нормы расхода топлива</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #eef2f7; padding: 16px; color: #222; }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  h1 { text-align: center; font-size: 24px; margin: 10px 0 4px; color: #1a3c6e; }
+  .sub { text-align: center; color: #667; font-size: 14px; margin-bottom: 16px; }
+  .card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 14px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+  .card h2 { font-size: 17px; margin-bottom: 10px; color: #1a3c6e; }
+  .season { display: flex; gap: 12px; }
+  .sbtn { flex: 1; padding: 16px 8px; font-size: 22px; font-weight: 700; border: 3px solid #ccd; border-radius: 12px; background: #f6f7fb; cursor: pointer; transition: all .15s; }
+  .sbtn small { display: block; font-size: 12px; font-weight: 400; color: #556; }
+  .sbtn.summer.on { background: #fff3c4; border-color: #f5a623; color: #7a5200; }
+  .sbtn.winter.on { background: #dbeeff; border-color: #1c6dd0; color: #0b3d91; }
+  select { width: 100%; padding: 12px; font-size: 16px; border: 2px solid #ccd; border-radius: 10px; background: #fff; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: 1px solid #ccd; padding: 6px 6px; text-align: center; font-size: 14px; }
+  th { background: #1a3c6e; color: #fff; }
+  input { width: 100%; padding: 8px 6px; font-size: 15px; border: 2px solid #ccd; border-radius: 8px; text-align: center; }
+  input:focus { outline: none; border-color: #1c6dd0; }
+  .lit { font-weight: 700; font-size: 15px; }
+  tr.total td { background: #1a3c6e; color: #fff; font-weight: 800; font-size: 18px; }
+  tr.bez { background: #fff7e0; font-weight: 600; }
+  .frow { display: flex; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+  .fbox { flex: 1; min-width: 200px; }
+  .fbox label { display: block; font-size: 13px; color: #556; margin-bottom: 4px; }
+  .hint { font-size: 12px; color: #888; margin-top: 4px; }
+  .bigbtn { width: 100%; padding: 16px; font-size: 20px; font-weight: 800; color: #fff; background: #d63031; border: none; border-radius: 12px; cursor: pointer; }
+  .bigbtn:hover { background: #b71c1c; }
+  .clrbtn { width: 100%; margin-top: 8px; padding: 10px; font-size: 15px; background: #fff; border: 2px solid #1a3c6e; color: #1a3c6e; border-radius: 10px; cursor: pointer; }
+  #result { margin-top: 14px; display: none; }
+  .det { background: #eef4ff; border-left: 5px solid #1c6dd0; padding: 10px 12px; font-size: 14px; margin-bottom: 8px; white-space: pre-line; }
+  .sum { background: #e6f9ec; border-left: 5px solid #0a8f3c; padding: 12px; font-size: 22px; font-weight: 800; color: #0a5c2e; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🚛 Калькулятор нормы расхода топлива</h1>
+  <div class="sub">Volvo FH — по нормам от ноября 2024 г.</div>
+
+  <div class="card">
+    <h2>1. Сезон</h2>
+    <div class="season">
+      <button type="button" class="sbtn summer on" id="btnSummer" onclick="setSeason('summer')">☀️ ЛЕТО<small>без надбавки</small></button>
+      <button type="button" class="sbtn winter" id="btnWinter" onclick="setSeason('winter')">❄️ ЗИМА<small>+2 л на каждые 100 км</small></button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>2. Формула Volvo</h2>
+    <select id="truck" onchange="calc()">
+      <option value="0">Volvo FH 4x2</option>
+      <option value="1">Volvo FH 4x2 (2016)</option>
+      <option value="2">Volvo FH 6x2 + SiTrak</option>
+      <option value="3">Volvo FH 6x2 (евро 6)</option>
+      <option value="4">Volvo FH (паровозик) — без прицепа</option>
+      <option value="5">Volvo FH (паровозик) — с прицепом</option>
+    </select>
+  </div>
+
+  <div class="card">
+    <h2>3. Груз и пробег (вес в кг)</h2>
+    <table>
+      <tr><th style="width:8%">№</th><th style="width:34%">Вес груза, кг</th><th style="width:29%">Пробег, км</th><th style="width:29%">Литры</th></tr>
+      <tbody id="rows"></tbody>
+      <tr class="total"><td colspan="3">ИТОГО (всё: грузы + без прицепа + автономка + холостой ход)</td><td class="lit" id="grandTotalCell">0,0</td></tr>
+    </table>
+    <div class="hint">0 кг или пусто = «пустой до 1 т» (пустой прицеп). Пустой пробег — строка не считается.</div>
+  </div>
+
+  <div class="card">
+    <h2>4. Пробег без прицепа</h2>
+    <div class="fbox">
+      <label>Пробег без прицепа, км</label>
+      <input type="number" id="bezKm" min="0" step="any" placeholder="0" oninput="calc()">
+      <div class="hint">Норма: голова 16 л/100 км (паровозик без прицепа — 24) + зимние 2 л при ❄️</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>5. Автономка и холостой ход</h2>
+    <div class="frow">
+      <div class="fbox">
+        <label>Автономка, часов (0,3 л/час)</label>
+        <input type="number" id="avt" min="0" step="any" placeholder="0" oninput="calc()">
+        <div class="hint">часы × 0,3 = литры</div>
+      </div>
+      <div class="fbox">
+        <label>Холостой ход, часов (3 л/час)</label>
+        <input type="number" id="hh" min="0" step="any" placeholder="0" oninput="calc()">
+        <div class="hint">часы × 3 = литры</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <button class="bigbtn" onclick="showResult()">РАССЧИТАТЬ ИТОГ</button>
+    <button class="clrbtn" onclick="clearAll()">Очистить</button>
+    <div id="result">
+      <div class="det" id="det"></div>
+      <div class="sum" id="sumline"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// Нормы "Итого" по весовым категориям (л/100 км)
+// категория 0 = голова, 1 = пустой до 1 т, 2 = 1001-5000, 3 = 5001-10000, 4 = 10001-15000, 5 = 15001-21000, 6 = свыше 21000
+var NORMS = [
+  [16, 24, 26, 28, 32, 33, 33], // FH 4x2
+  [16, 23, 25, 27, 31, 32, 32], // FH 4x2 (2016)
+  [16, 24, 26, 28, 32, 34, 35], // FH 6x2 + SiTrak
+  [16, 23, 25, 27, 31, 33, 35], // FH 6x2 (евро 6)
+  [24, 24, 25, 27, 31, 31, 31], // паровозик без прицепа (15-21 и >21 в таблице пусто — взято 31)
+  [27, 27, 28, 30, 34, 36, 36]  // паровозик с прицепом
+];
+var BEZ_NORM = [16, 16, 16, 16, 24, 24]; // норма строки "без прицепа"
+var CAT_NAMES = ["голова (база)", "пустой до 1 т (0-1000 кг)", "1001-5000 кг", "5001-10000 кг", "10001-15000 кг", "15001-21000 кг", "свыше 21000 кг"];
+var TRUCK_NAMES = ["Volvo FH 4x2", "Volvo FH 4x2 (2016)", "Volvo FH 6x2 + SiTrak", "Volvo FH 6x2 (евро 6)", "Volvo FH (паровозик) без прицепа", "Volvo FH (паровозик) с прицепом"];
+var season = "summer";
+
+function setSeason(s) {
+  season = s;
+  document.getElementById("btnSummer").className = "sbtn summer" + (s === "summer" ? " on" : "");
+  document.getElementById("btnWinter").className = "sbtn winter" + (s === "winter" ? " on" : "");
+  calc();
+}
+
+function catOf(w) {
+  if (w <= 0) return 1;              // 0 кг или пусто = пустой прицеп
+  if (w <= 1000) return 1;
+  if (w <= 5000) return 2;
+  if (w <= 10000) return 3;
+  if (w <= 15000) return 4;
+  if (w <= 21000) return 5;
+  return 6;
+}
+
+function fmt(n) { return n.toFixed(2).replace(".", ","); }
+
+function buildRows() {
+  var t = "";
+  for (var i = 1; i <= 10; i++) {
+    t += '<tr><td>' + i + '</td>' +
+      '<td><input type="number" id="w' + i + '" min="0" step="any" placeholder="кг" oninput="calc()"></td>' +
+      '<td><input type="number" id="k' + i + '" min="0" step="any" placeholder="км" oninput="calc()"></td>' +
+      '<td class="lit" id="l' + i + '">—</td></tr>';
+  }
+  document.getElementById("rows").innerHTML = t;
+}
+
+function calc() {
+  var ti = parseInt(document.getElementById("truck").value, 10);
+  var normArr = NORMS[ti];
+  var winter = (season === "winter");
+  var total = 0;
+  var rowsData = [];
+
+  for (var i = 1; i <= 10; i++) {
+    var w = parseFloat(document.getElementById("w" + i).value);
+    var k = parseFloat(document.getElementById("k" + i).value);
+    var cell = document.getElementById("l" + i);
+    if (isNaN(k) || k <= 0) { cell.textContent = "—"; continue; }
+    var wv = (isNaN(w) || w < 0) ? 0 : w;
+    var cat = catOf(wv);
+    var norm = normArr[cat] + (winter ? 2 : 0);
+    var lit = k * norm / 100;
+    cell.textContent = fmt(lit);
+    total += lit;
+    rowsData.push({ n: i, w: wv, k: k, cat: cat, norm: normArr[cat], lit: lit });
+  }
+
+  // строка "без прицепа"
+  var bezKm = parseFloat(document.getElementById("bezKm").value);
+  var bezLit = 0, bezNorm = 0;
+  if (!isNaN(bezKm) && bezKm > 0) {
+    bezNorm = BEZ_NORM[ti] + (winter ? 2 : 0);
+    bezLit = bezKm * bezNorm / 100;
+    total += bezLit;
+  }
+
+  var avtH = parseFloat(document.getElementById("avt").value);
+  var avtLit = (isNaN(avtH) || avtH < 0) ? 0 : avtH * 0.3;
+  total += avtLit;
+
+  var hhH = parseFloat(document.getElementById("hh").value);
+  var hhLit = (isNaN(hhH) || hhH < 0) ? 0 : hhH * 3;
+  total += hhLit;
+
+  document.getElementById("grandTotalCell").textContent = fmt(total);
+
+  return { total: total, rowsData: rowsData, bezKm: (isNaN(bezKm) ? 0 : bezKm), bezLit: bezLit, bezNorm: bezNorm,
+           avtH: (isNaN(avtH) ? 0 : avtH), avtLit: avtLit, hhH: (isNaN(hhH) ? 0 : hhH), hhLit: hhLit,
+           winter: winter, ti: ti, normArr: normArr };
+}
+
+function showResult() {
+  var d = calc();
+  var lines = [];
+  lines.push("Сезон: " + (d.winter ? "❄️ ЗИМА (+2 л к норме на 100 км)" : "☀️ ЛЕТО (без надбавки)"));
+  lines.push("Формула: " + TRUCK_NAMES[d.ti]);
+  lines.push("");
+  if (d.rowsData.length === 0) lines.push("Строки с грузом и пробегом не заполнены.");
+  d.rowsData.forEach(function(r) {
+    lines.push("Строка " + r.n + ": " + (r.w === 0 ? "0 кг — пустой прицеп" : r.w + " кг (" + CAT_NAMES[r.cat] + ")") +
+      ", " + r.k + " км → норма " + r.norm + (d.winter ? "+2=" + (r.norm + 2) : "") + " л/100км = " + fmt(r.lit) + " л");
+  });
+  if (d.bezKm > 0) lines.push("Без прицепа: " + d.bezKm + " км → норма " + d.bezNorm + " л/100км = " + fmt(d.bezLit) + " л");
+  if (d.avtH > 0) lines.push("Автономка: " + d.avtH + " ч × 0,3 = " + fmt(d.avtLit) + " л");
+  if (d.hhH > 0) lines.push("Холостой ход: " + d.hhH + " ч × 3 = " + fmt(d.hhLit) + " л");
+  lines.push("");
+  lines.push(d.winter ? "Итог с зимней надбавкой (+2 л на каждые 100 км)" : "Итог (лето, без надбавки)");
+  document.getElementById("det").textContent = lines.join("\n");
+  document.getElementById("sumline").textContent = "ИТОГ: " + fmt(d.total) + " л";
+  document.getElementById("result").style.display = "block";
+}
+
+function clearAll() {
+  for (var i = 1; i <= 10; i++) {
+    document.getElementById("w" + i).value = "";
+    document.getElementById("k" + i).value = "";
+  }
+  document.getElementById("bezKm").value = "";
+  document.getElementById("avt").value = "";
+  document.getElementById("hh").value = "";
+  document.getElementById("result").style.display = "none";
+  calc();
+}
+
+buildRows();
+</script>
+</body>
+</html>
